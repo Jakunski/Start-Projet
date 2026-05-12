@@ -1,0 +1,85 @@
+<div class="page-wrapper">
+  <h1>Rate Limiter — Demo</h1>
+  <p>Simule requisições e veja o middleware bloqueando em tempo real.</p>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <span class="stat-label">requisições enviadas</span>
+      <span class="stat-number" id="total-count">0</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">permitidas</span>
+      <span class="stat-number green" id="ok-count">0</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">bloqueadas</span>
+      <span class="stat-number red" id="blocked-count">0</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="slider-group">
+      <label>limite por janela</label>
+      <div class="slider-row">
+        <input type="range" id="limit-slider" min="1" max="10" value="5" />
+        <span id="limit-out">5</span>
+      </div>
+    </div>
+    <div class="slider-group">
+      <label>janela de tempo (s)</label>
+      <div class="slider-row">
+        <input type="range" id="window-slider" min="3" max="15" value="8" />
+        <span id="window-out">8</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-group">
+    <a href="#" class="btn" id="btn-single">enviar requisição</a>
+    <a href="#" class="btn" id="btn-spam">simular spam (10x)</a>
+    <a href="#" class="btn btn-reset" id="btn-reset">resetar</a>
+  </div>
+
+  <div class="log-box">
+    <div class="log-header">
+      <span class="server-dot" id="server-dot"></span>
+      <span>log do servidor</span>
+      <span class="window-timer" id="window-timer">janela ativa</span>
+    </div>
+    <div class="log-body" id="log">
+      <span class="log-empty">— aguardando requisições —</span>
+    </div>
+  </div>
+</div>
+
+<script>
+var store = {};
+var totalCount = 0, okCount = 0, blockedCount = 0;
+var windowMs = 8000, limit = 5;
+var windowStart = null;
+
+var limitSlider = document.getElementById('limit-slider');
+var windowSlider = document.getElementById('window-slider');
+var limitOut = document.getElementById('limit-out');
+var windowOut = document.getElementById('window-out');
+var windowTimerEl = document.getElementById('window-timer');
+
+limitSlider.oninput = function() {
+  limit = parseInt(limitSlider.value);
+  limitOut.textContent = limit;
+};
+
+windowSlider.oninput = function() {
+  windowMs = parseInt(windowSlider.value) * 1000;
+  windowOut.textContent = windowSlider.value;
+};
+
+function tick() {
+  if (!windowStart) return;
+  var remaining = Math.max(0, windowMs - (Date.now() - windowStart));
+  if (remaining <= 0) {
+    windowTimerEl.textContent = 'janela ativa';
+    windowStart = null;
+    return;
+  }
+  windowTimerEl.textContent = 'reset em ' + (remaining / 1000).

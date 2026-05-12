@@ -4,6 +4,8 @@ const mainController = require('./controllers/mainController')
 
 router.get('/', mainController.main)
 
+router.get('/ratelimit', mainController.ratelimit)
+
 router.get('/index2', (req, res) => {
     res.render('index2')
 })

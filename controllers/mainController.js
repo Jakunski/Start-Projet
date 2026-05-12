@@ -28,3 +28,7 @@ exports.sobrePost = async (req, res) => {
     res.render("profile", { cep, logradouro, bairro })
 
 }
+
+exports.ratelimit = (req, res) => {
+  res.render('ratelimit')
+}
