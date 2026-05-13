@@ -35,9 +35,9 @@
   </div>
 
   <div class="btn-group">
-    <a href="#" class="btn" id="btn-single">enviar requisição</a>
-    <a href="#" class="btn" id="btn-spam">simular spam (10x)</a>
-    <a href="#" class="btn btn-reset" id="btn-reset">resetar</a>
+    <a href="#" class="btn" id="btn-single">&#8594; enviar requisição</a>
+    <a href="#" class="btn" id="btn-spam">&#9889; simular spam (10x)</a>
+    <a href="#" class="btn btn-reset" id="btn-reset">&#8635; resetar</a>
   </div>
 
   <div class="log-box">
@@ -50,36 +50,166 @@
       <span class="log-empty">— aguardando requisições —</span>
     </div>
   </div>
+
+  <div class="code-box">
+    <div class="code-header">middleware — rateLimiter.js</div>
+    <pre id="code-block">const store = {};
+  
+
+function rateLimiter(limit, windowMs) {
+  return (req, res, next) => {
+    const ip = req.ip;
+    const now = Date.now();
+
+    if (!store[ip]) store[ip] = [];
+
+    store[ip] = store[ip].filter(
+      t => now - t < windowMs
+    );
+
+    if (store[ip].length >= limit) {
+      return res.status(429).json({
+        error: 'Too Many Requests'
+      });
+    }
+
+    store[ip].push(now);
+    next();
+  };
+}
+
+app.use(rateLimiter(5, 8000));</pre>
+  </div>
 </div>
 
 <script>
-var store = {};
-var totalCount = 0, okCount = 0, blockedCount = 0;
-var windowMs = 8000, limit = 5;
-var windowStart = null;
+const store = {};
+let totalCount = 0, okCount = 0, blockedCount = 0;
+let windowMs = 8000, limit = 5;
+let windowStart = null;
 
-var limitSlider = document.getElementById('limit-slider');
-var windowSlider = document.getElementById('window-slider');
-var limitOut = document.getElementById('limit-out');
-var windowOut = document.getElementById('window-out');
-var windowTimerEl = document.getElementById('window-timer');
+const limitSlider = document.getElementById('limit-slider');
+const windowSlider = document.getElementById('window-slider');
+const limitOut = document.getElementById('limit-out');
+const windowOut = document.getElementById('window-out');
+const windowTimerEl = document.getElementById('window-timer');
+const codeBlock = document.getElementById('code-block');
 
-limitSlider.oninput = function() {
+function updateCode() {
+  codeBlock.textContent = `const store = {};
+
+function rateLimiter(limit, windowMs) {
+  return (req, res, next) => {
+    const ip = req.ip;
+    const now = Date.now();
+
+    if (!store[ip]) store[ip] = [];
+
+    store[ip] = store[ip].filter(
+      t => now - t < windowMs
+    );
+
+    if (store[ip].length >= limit) {
+      return res.status(429).json({
+        error: 'Too Many Requests'
+      });
+    }
+
+    store[ip].push(now);
+    next();
+  };
+}
+
+app.use(rateLimiter(${limit}, ${windowMs}));`;
+}
+
+limitSlider.oninput = () => {
   limit = parseInt(limitSlider.value);
   limitOut.textContent = limit;
+  updateCode();
 };
 
-windowSlider.oninput = function() {
+windowSlider.oninput = () => {
   windowMs = parseInt(windowSlider.value) * 1000;
   windowOut.textContent = windowSlider.value;
+  updateCode();
 };
 
 function tick() {
   if (!windowStart) return;
-  var remaining = Math.max(0, windowMs - (Date.now() - windowStart));
+  const remaining = Math.max(0, windowMs - (Date.now() - windowStart));
   if (remaining <= 0) {
     windowTimerEl.textContent = 'janela ativa';
     windowStart = null;
     return;
   }
-  windowTimerEl.textContent = 'reset em ' + (remaining / 1000).
+  windowTimerEl.textContent = `reset em ${(remaining / 1000).toFixed(1)}s`;
+  requestAnimationFrame(tick);
+}
+
+function addLog(msg, type) {
+  const log = document.getElementById('log');
+  const empty = log.querySelector('.log-empty');
+  if (empty) empty.remove();
+
+  const now = new Date();
+  const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+
+  const el = document.createElement('div');
+  el.className = `log-line ${type}`;
+  el.innerHTML = `<span class="log-ts">${ts}</span><span class="log-msg">${msg}</span>`;
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+}
+
+function simulateRequest() {
+  const ip = '192.168.1.42';
+  const now = Date.now();
+  if (!store[ip]) store[ip] = [];
+  store[ip] = store[ip].filter(t => now - t < windowMs);
+
+  totalCount++;
+  document.getElementById('total-count').textContent = totalCount;
+
+  if (!windowStart) { windowStart = now; tick(); }
+
+  if (store[ip].length >= limit) {
+    blockedCount++;
+    document.getElementById('blocked-count').textContent = blockedCount;
+    addLog('GET /api/data → 429 Too Many Requests', 'blocked');
+    return;
+  }
+
+  store[ip].push(now);
+  okCount++;
+  document.getElementById('ok-count').textContent = okCount;
+  const remaining = limit - store[ip].length;
+  addLog(`GET /api/data → 200 OK  (${remaining} restantes)`, 'ok');
+}
+
+document.getElementById('btn-single').addEventListener('click', e => {
+  e.preventDefault();
+  simulateRequest();
+});
+
+document.getElementById('btn-spam').addEventListener('click', e => {
+  e.preventDefault();
+  let i = 0;
+  const interval = setInterval(() => {
+    simulateRequest();
+    if (++i >= 10) clearInterval(interval);
+  }, 120);
+});
+
+document.getElementById('btn-reset').addEventListener('click', e => {
+  e.preventDefault();
+  Object.keys(store).forEach(k => delete store[k]);
+  totalCount = 0; okCount = 0; blockedCount = 0;
+  document.getElementById('total-count').textContent = 0;
+  document.getElementById('ok-count').textContent = 0;
+  document.getElementById('blocked-count').textContent = 0;
+  windowStart = null;
+  windowTimerEl.textContent = 'janela ativa';
+  document.getElementById('log').innerHTML = '<span class="log-empty">— aguardando requisições —</span>';
+});
+</script>

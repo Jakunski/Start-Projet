@@ -315,3 +315,7 @@ a:hover {
   background: #0d0d1a;
   color: #c0c0e0;
 }
+
+.code-box {
+  display: none;
+}
